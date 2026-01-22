@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace HotReload.Plugin
+namespace HotReload.Plugin.Util
 {
     public static class PluginIdentityPatcher
     {

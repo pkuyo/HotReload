@@ -11,10 +11,31 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace HotReload.Plugin
+namespace HotReload.Plugin.Util
 {
     internal static class Utils
     {
+
+        public static readonly string[] SystemAsmPrefixes = [
+            "BepInEx", "mscorlib", "System", "UnityEngine", "Unity.", "netstandard", "Mono.", "MonoMod",
+        ];
+
+
+        public static bool IsSystemAssemblyName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return true;
+            foreach (var p in SystemAsmPrefixes)
+                if (name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        public static bool IsOfficalAssemblyName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return true;
+            if (name.StartsWith("Assembly-CSharp", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         public static IAssemblyResolver BuildResolver()
         {
             var resolver = new DefaultAssemblyResolver();

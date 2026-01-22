@@ -1,5 +1,6 @@
 ﻿using BepInEx;
 using BepInEx.Bootstrap;
+using HotReload.Plugin.Util;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -13,9 +14,7 @@ namespace HotReload.Plugin.resources
 {
     internal abstract class ResourceGuardian
     {
-        protected static readonly string[] SystemAsmPrefixes = [
-           "BepInEx", "mscorlib", "System", "UnityEngine", "Unity.", "netstandard", "Mono.", "MonoMod",
-        ];
+ 
 
         protected const string GAME_OWNER = "<GAME>";
 
@@ -33,7 +32,7 @@ namespace HotReload.Plugin.resources
 
                 var an = asm.GetName().Name;
 
-                if (IsSystemAssemblyName(an)) continue;
+                if (Utils.IsSystemAssemblyName(an)) continue;
 
                 if (an.StartsWith("Assembly-CSharp"))
                     return GAME_OWNER;
@@ -43,13 +42,7 @@ namespace HotReload.Plugin.resources
             return GAME_OWNER;
         }
 
-        private static bool IsSystemAssemblyName(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return true;
-            foreach (var p in SystemAsmPrefixes)
-                if (name.StartsWith(p, StringComparison.Ordinal)) return true;
-            return false;
-        }
+
         public abstract void CleanupByOwner(string ownerName);
     }
 }

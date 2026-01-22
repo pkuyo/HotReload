@@ -13,7 +13,7 @@ namespace HotReload.Plugin
 {
     public partial class Plugin
     {
-        AutoResetEvent applyPluginEvent;
+        TaskCompletionSource<bool> applyPluginTask;
 
 
         private void NoRestartApplyHooks()
@@ -36,7 +36,7 @@ namespace HotReload.Plugin
                         return;
                     }
                 }
-                applyPluginEvent = new AutoResetEvent(false);
+                applyPluginTask = new TaskCompletionSource<bool>();
                 var pendingLoad = new List<string>();
                 for (int i = 0; i < ModManager.InstalledMods.Count; i++)
                 {
@@ -88,10 +88,10 @@ namespace HotReload.Plugin
                     }
                     finally
                     {
-                        applyPluginEvent.Set();
+                        applyPluginTask.SetResult(true);
                     }
                 });
-                applyPluginEvent.WaitOne();
+                applyPluginTask.Task.GetAwaiter().GetResult();
                 orig(self);
                 self.requiresRestart = false;
 
@@ -101,10 +101,6 @@ namespace HotReload.Plugin
             {
                 Logger.LogFatal("Failed to apply mods without restart: " + e);
                 self.requiresRestart = true;
-            }
-            finally
-            {
-                applyPluginEvent?.Dispose();
             }
         }
     }

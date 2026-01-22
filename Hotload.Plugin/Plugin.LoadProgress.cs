@@ -2,6 +2,7 @@
 using BepInEx.Bootstrap;
 using HotReload.Patcher;
 using HotReload.Plugin.resources;
+using HotReload.Plugin.Util;
 using Menu;
 using Mono.Cecil;
 using MonoMod.ModInterop;
