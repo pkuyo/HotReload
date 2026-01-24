@@ -1,27 +1,23 @@
-﻿using BepInEx;
-using BepInEx.Bootstrap;
-using MonoMod.RuntimeDetour;
-using RWCustom;
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.reloader;
+using MonoMod.RuntimeDetour;
+using RWCustom;
 using UnityEngine;
 
-namespace HotReload.Plugin.resources
+namespace ModFirstAid.Plugin.resources
 {
-    internal class ShaderGuardian : ResourceGuardian
+    internal class ShaderRegistry : ResourceRegistry
     {
 
         internal readonly ConcurrentDictionary<string, string> OwnerMap = new();
 
         internal readonly ConcurrentDictionary<string, HashSet<string>> ReverseIndex = new();
 
-        public ShaderGuardian() 
+        public ShaderRegistry() 
         {
             if (Custom.rainWorld.Shaders != null)
             {
@@ -42,9 +38,9 @@ namespace HotReload.Plugin.resources
                 types: [typeof(string)],
                 modifiers: null);
 
-            _ = new Hook(prop.GetSetMethod(), OnSetItem);
+            _ = new Hook(prop!.GetSetMethod(), OnSetItem);
 
-            Plugin.LogInfo("[ShaderGuardian] Shader Guardian initialized.");
+            ModReloader.LogInfo("[ShaderRegistry] Shader Registry initialized.");
         }
 
         private void OnAdd(Action<Dictionary<string, FShader>, string, FShader> orig,
@@ -62,7 +58,7 @@ namespace HotReload.Plugin.resources
                 OwnerMap[key] = ownerId;
                 ReverseIndex.GetOrAdd(ownerId, _ => new HashSet<string>()).Add(key);
                 orig(self, key, value);
-                Plugin.LogDebug($"[ShaderGuardian] Registering shader '{key}' owned by '{ownerId}'.");
+                ModReloader.LogDebug($"[ShaderRegistry] Registering shader '{key}' owned by '{ownerId}'.");
                 return;
             }
 
@@ -88,12 +84,12 @@ namespace HotReload.Plugin.resources
             {
                 OwnerMap[key] = ownerId;
                 ReverseIndex.GetOrAdd(ownerId, _ => new HashSet<string>()).Add(key);
-                Plugin.LogDebug($"[ShaderGuardian] Registering atlas '{key}' owned by '{ownerId}'.");
+                ModReloader.LogDebug($"[ShaderRegistry] Registering atlas '{key}' owned by '{ownerId}'.");
             }
 
             if (existingOwner != ownerId)
             {
-                Plugin.LogWarning($"[ShaderGuardian] '{ownerId}' is overwriting key '{key}' owned by '{existingOwner}'.");
+                ModReloader.LogWarning($"[ShaderRegistry] '{ownerId}' is overwriting key '{key}' owned by '{existingOwner}'.");
             }
             orig(self, key, value);
         }
@@ -110,7 +106,7 @@ namespace HotReload.Plugin.resources
                 {
                     if (OwnerMap.TryGetValue(k, out var who) && who == ownerId)
                     {
-                        Plugin.LogDebug($"[ShaderGuardian] Unloading shader '{Custom.rainWorld.Shaders[k].name}' owned by '{ownerId}'.");
+                        ModReloader.LogDebug($"[ShaderRegistry] Unloading shader '{Custom.rainWorld.Shaders[k].name}' owned by '{ownerId}'.");
                         GameObject.Destroy(Custom.rainWorld.Shaders[k].shader);
                         Custom.rainWorld.Shaders.Remove(k);
                         OwnerMap.TryRemove(k, out _);

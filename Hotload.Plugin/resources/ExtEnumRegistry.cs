@@ -2,12 +2,11 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.reloader;
 
-namespace HotReload.Plugin.resources
+namespace ModFirstAid.Plugin.resources
 {
-    internal class ExtEnumGuardian : ResourceGuardian
+    internal class ExtEnumRegistry : ResourceRegistry
     {
 
         internal readonly ConcurrentDictionary<Type, ConcurrentDictionary<string, string>> OwnerMap = new();
@@ -17,11 +16,11 @@ namespace HotReload.Plugin.resources
 
         private volatile int RemoveProgress;
 
-        public ExtEnumGuardian()
+        public ExtEnumRegistry()
         {
             On.ExtEnumType.AddEntry += ExtEnumType_AddEntry;
             On.ExtEnumType.RemoveEntry += ExtEnumType_RemoveEntry;
-            Plugin.LogInfo("[ExtEnumGuardian] ExtEnum Guardian initialized.");
+            ModReloader.LogInfo("[ExtEnumRegistry] ExtEnum Registry initialized.");
         }
 
         private void ExtEnumType_RemoveEntry(On.ExtEnumType.orig_RemoveEntry orig, ExtEnumType self, string name)
@@ -30,14 +29,14 @@ namespace HotReload.Plugin.resources
             var pair = ExtEnumBase.valueDictionary.FirstOrDefault(i => i.Value == self);
             if (pair.Key == null)
             {
-                Plugin.LogWarning($"[ExtEnumGuardian] Can't find owner type for ExtEnumType:{name}.");
+                ModReloader.LogWarning($"[ExtEnumRegistry] Can't find owner type for ExtEnumType:{name}.");
                 return;
             }
             var type = pair.Key;
             var dic = OwnerMap.GetOrAdd(type, (_) => new());
             if (!dic.ContainsKey(name))
             {
-                Plugin.LogWarning($"[ExtEnumGuardian] Can't find owner for ExtEnum<{type.Name}>:{name}.");
+                ModReloader.LogWarning($"[ExtEnumRegistry] Can't find owner for ExtEnum<{type.Name}>:{name}.");
                 return;
             }
             var nowOwnerId = ResolveCurrentOwnerName(depth: 5);
@@ -50,11 +49,11 @@ namespace HotReload.Plugin.resources
                 {
                     set.Remove(name);
                 }
-                Plugin.LogDebug($"[ExtEnumGuardian] UnRegistering ExtEnum<{type.Name}> '{name}' owned by '{ownerId}'.");
+                ModReloader.LogDebug($"[ExtEnumRegistry] UnRegistering ExtEnum<{type.Name}> '{name}' owned by '{ownerId}'.");
             }
             else
             {
-                Plugin.LogWarning($"[ExtEnumGuardian] '{nowOwnerId}' is removing {type.Name} value '{name}' owned by '{ownerId}'.");
+                ModReloader.LogWarning($"[ExtEnumRegistry] '{nowOwnerId}' is removing {type.Name} value '{name}' owned by '{ownerId}'.");
             }
         }
 
@@ -64,7 +63,7 @@ namespace HotReload.Plugin.resources
             var pair = ExtEnumBase.valueDictionary.FirstOrDefault(i => i.Value == self);
             if(pair.Key == null)
             {
-                Plugin.LogWarning($"[ExtEnumGuardian] Can't find owner type for ExtEnumType:{name}.");
+                ModReloader.LogWarning($"[ExtEnumRegistry] Can't find owner type for ExtEnumType:{name}.");
                 return;
             }
             var type = pair.Key;
@@ -76,7 +75,7 @@ namespace HotReload.Plugin.resources
             var ownerId = ResolveCurrentOwnerName(depth: 5);
             dic.TryAdd(name, ownerId);
             ReverseIndex.GetOrAdd(type, (_) => new()).GetOrAdd(ownerId, (_) => new()).Add(name);
-            Plugin.LogDebug($"[ExtEnumGuardian]  Registering ExtEnum<{type.Name}> '{name}' owned by '{ownerId}'.");
+            ModReloader.LogDebug($"[ExtEnumRegistry]  Registering ExtEnum<{type.Name}> '{name}' owned by '{ownerId}'.");
         }
 
         public override void CleanupByOwner(string ownerId)

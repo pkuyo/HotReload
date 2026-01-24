@@ -1,17 +1,15 @@
-﻿using BepInEx;
-using Menu.Remix.MixedUI;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
-using MonoMod.Utils;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using BepInEx;
+using Menu.Remix.MixedUI;
+using ModFirstAid.Plugin.reloader;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 
-namespace HotReload.Plugin.Util
+namespace ModFirstAid.Plugin.utils
 {
     internal static class Utils
     {
@@ -29,7 +27,7 @@ namespace HotReload.Plugin.Util
             return false;
         }
 
-        public static bool IsOfficalAssemblyName(string name)
+        public static bool IsOffcialAssemblyName(string name)
         {
             if (string.IsNullOrEmpty(name)) return true;
             if (name.StartsWith("Assembly-CSharp", StringComparison.OrdinalIgnoreCase)) return true;
@@ -39,7 +37,7 @@ namespace HotReload.Plugin.Util
         public static IAssemblyResolver BuildResolver()
         {
             var resolver = new DefaultAssemblyResolver();
-            foreach (var refAssembly in typeof(Plugin).Assembly.GetReferencedAssemblies())
+            foreach (var refAssembly in typeof(ModReloader).Assembly.GetReferencedAssemblies())
                 resolver.AddSearchDirectory(
                     Path.GetDirectoryName(AppDomain.CurrentDomain.GetAssemblies()
                         .First(i => i.GetName().Name == refAssembly.Name).Location));
@@ -65,9 +63,15 @@ namespace HotReload.Plugin.Util
             }
         }
 
+        /// <summary>
+        /// Assembly拓扑排序
+        /// </summary>
+        /// <param name="assemblies"></param>
+        /// <returns></returns>
         public static List<AssemblyDefinition> SortByDependencyOrder(
             IEnumerable<AssemblyDefinition> assemblies)
         {
+
             var dict = assemblies.ToDictionary(a => a.Name.Name, StringComparer.OrdinalIgnoreCase);
 
             var graph = dict.Keys.ToDictionary(k => k, _ => new List<string>(), StringComparer.OrdinalIgnoreCase);
@@ -115,9 +119,18 @@ namespace HotReload.Plugin.Util
             return ordered;
         }
 
-        public static bool PreloadNew(string dllPath, IAssemblyResolver resolver, out AssemblyDefinition asm, bool renameSimpleName = true)
+
+        /// <summary>
+        /// 预读取Assembly并对有效插件DLL进行名称修改
+        /// </summary>
+        /// <param name="dllPath"></param>
+        /// <param name="resolver"></param>
+        /// <param name="asm"></param>
+        /// <param name="renameSimpleName"></param>
+        /// <returns></returns>
+        public static bool PreloadNew(string dllPath, IAssemblyResolver resolver, out AssemblyDefinition? asm, bool renameSimpleName = true)
         {
-            Version basis = null;
+            Version? basis = null;
             try { basis = new AssemblyName(AssemblyName.GetAssemblyName(dllPath).FullName).Version; }
             catch
             {
@@ -127,21 +140,31 @@ namespace HotReload.Plugin.Util
             var newVer = PluginIdentityPatcher.MakeTimestampVersion(basis);
             var rp = new ReaderParameters { ReadSymbols = File.Exists(dllPath.Replace("dll", "pdb")), AssemblyResolver = resolver };
             asm = AssemblyDefinition.ReadAssembly(dllPath, rp);
+            /*
             var pluginRef = asm.MainModule.ImportReference(typeof(BaseUnityPlugin));
             if (asm.MainModule.Types.Any(i => i.SafeIsSubTypeOf(typeof(BaseUnityPlugin))))
             {
-                PluginIdentityPatcher.PatchIdentity
+            */
+            PluginIdentityPatcher.PatchIdentity
                    (asm, newVer, renameSimpleName, File.Exists(dllPath.Replace("dll", "pdb")));
                 return true;
+            /*
             }
+
             asm.Dispose();
             asm = null;
             return false;
+            */
         }
+
+        /// <summary>
+        /// 加载Assembly从AssemblyDef
+        /// </summary>
+        /// <param name="asm"></param>
+        /// <param name="symbol"></param>
+        /// <returns></returns>
         public static Assembly LoadFromAssemblyDefinition(AssemblyDefinition asm, bool symbol)
         {
-            if (asm == null)
-                return null;
 
             var pdbStream = new MemoryStream();
             var wp = new WriterParameters()

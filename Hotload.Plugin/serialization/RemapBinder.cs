@@ -1,12 +1,9 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.reloader;
 
-namespace HotReload.Plugin.serialization
+namespace ModFirstAid.Plugin.serialization
 {
     internal class RemapBinder : SerializationBinder
     {
@@ -15,9 +12,9 @@ namespace HotReload.Plugin.serialization
         {
             var simpleName = new AssemblyName(assemblyName).Name;
 
-            foreach(var kv in Plugin.Instance.fullAssmeblyNameMap)
+            foreach(var kv in Plugin.ModReloader.FullAssemblyNameMap)
             {
-                Plugin.LogInfo($"[RemapBinder] Checking remap [{kv.Key}] -> [{kv.Value}] for type {typeName}");
+                ModReloader.LogInfo($"[RemapBinder] Checking remap [{kv.Key}] -> [{kv.Value}] for type {typeName}");
                 if (typeName.Contains(kv.Key))
                 {
                     typeName = typeName.Replace(kv.Key, kv.Value);
@@ -25,7 +22,7 @@ namespace HotReload.Plugin.serialization
                 }
             }
 
-            if (Plugin.Instance.fullAssmeblyNameMap.TryGetValue(assemblyName, out var remappedAssemblyName))
+            if (Plugin.ModReloader.FullAssemblyNameMap.TryGetValue(assemblyName, out var remappedAssemblyName))
             {
                 assemblyName = remappedAssemblyName;
             }
@@ -39,7 +36,7 @@ namespace HotReload.Plugin.serialization
                 re = asm.GetType(typeName, throwOnError: false);
                 if (re != null) return re;
             }
-            Plugin.LogWarning($"[RemapBinder] Could not find type {typeName} in assembly {assemblyName}, retrying with simple name.");
+            ModReloader.LogWarning($"[RemapBinder] Could not find type {typeName} in assembly {assemblyName}, retrying with simple name.");
             re = Type.GetType($"{typeName}, {simpleName}");
 
             if (!string.IsNullOrEmpty(simpleName))
@@ -55,13 +52,13 @@ namespace HotReload.Plugin.serialization
         {
             assemblyName = null;
             typeName = null;
-            if(Plugin.Instance.assmeblyNameRevMap.TryGetValue(serializedType.Assembly.FullName, out var remappedAssemblyName))
+            if(Plugin.ModReloader.AssemblyNameRevMap.TryGetValue(serializedType.Assembly.FullName, out var remappedAssemblyName))
             {
                 assemblyName = remappedAssemblyName;
                 typeName = serializedType.FullName;
             }
             
-            foreach(var kv in Plugin.Instance.assmeblyNameRevMap)
+            foreach(var kv in Plugin.ModReloader.AssemblyNameRevMap)
             {
                 if (serializedType.FullName.Contains(kv.Key))
                 {

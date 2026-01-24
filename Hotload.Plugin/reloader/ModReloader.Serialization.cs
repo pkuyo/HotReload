@@ -1,20 +1,16 @@
-﻿using HotReload.Plugin.serialization;
-using MonoMod.RuntimeDetour;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.Remoting.Messaging;
 using System.Runtime.Serialization.Formatters.Binary;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.serialization;
+using MonoMod.RuntimeDetour;
 
-namespace HotReload.Plugin
+namespace ModFirstAid.Plugin.reloader
 {
-    public partial class Plugin
+    public partial class ModReloader
     {
-        private void SerialzationHooks()
+        private void SerializationHooks()
         {
             _ = new Hook(typeof(BinaryFormatter).GetMethod("Deserialize", BindingFlags.NonPublic | BindingFlags.Instance,
                 null, [typeof(Stream), typeof(HeaderHandler), typeof(bool), typeof(bool), typeof(IMethodCallMessage)], null),
@@ -40,10 +36,10 @@ namespace HotReload.Plugin
                      orig(self, serializationStream, graph, headers, fCheck);
                  });
 
-            _ = new Hook(typeof(Assembly).GetProperty(nameof(Assembly.Location)).GetGetMethod(),
+            _ = new Hook(typeof(Assembly).GetProperty(nameof(Assembly.Location))!.GetGetMethod(),
                 (Func<Assembly, string> orig, Assembly self) =>
                 {
-                    if (Instance.assemblyNamePathMap.TryGetValue(self.FullName, out var assemblyPath))
+                    if (AssemblyNamePathMap.TryGetValue(self.FullName, out var assemblyPath))
                         return assemblyPath;
                     return orig(self);
                 });
@@ -51,12 +47,13 @@ namespace HotReload.Plugin
             var type = Type.GetType("Newtonsoft.Json.JsonSerializer, Newtonsoft.Json");
             if(type != null)
             {
-                JsonSerialzationHooks();
+                JsonSerializationHooks();
             }
         }
 
-        private void JsonSerialzationHooks()
+        private void JsonSerializationHooks()
         {   
+            //TODO:JsonSerialization
         }
     }
 }

@@ -1,31 +1,26 @@
-﻿using BepInEx;
-using MonoMod.Cil;
-using MonoMod.RuntimeDetour;
-using MonoMod.RuntimeDetour.HookGen;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using MonoMod.Cil;
+using MonoMod.RuntimeDetour;
 
-namespace HotReload.Patcher
+namespace ModFirstAid.Patcher
 {
 
     public sealed class HookModManager : IDisposable
     {
-        private readonly Dictionary<IDetour, Assembly> DetourOwners = new Dictionary<IDetour, Assembly>();
+        private readonly Dictionary<IDetour, Assembly> _detourOwners = new();
 
-        private readonly Dictionary<Assembly, List<IDetour>> OwnedDetourLists = new Dictionary<Assembly, List<IDetour>>();
+        private readonly Dictionary<Assembly, List<IDetour>> _ownedDetourLists = new();
 
-        public HashSet<Assembly> Ignored = new HashSet<Assembly>();
+        private bool _disposed;
 
-        public HashSet<Assembly> Skiped = new HashSet<Assembly>();
+        public HashSet<Assembly> Ignored { get; } = new();
 
-        private bool Disposed;
+        public HashSet<Assembly> Skipped { get; }
 
-        private static readonly string SkipAssemblyNamePart = "MonoMod" ;
+        private const string SkipAssemblyNamePart = "MonoMod";
 
         public bool IsWarping { get; set; }
 
@@ -35,12 +30,15 @@ namespace HotReload.Patcher
 
         public Assembly WarpAssembly { get; set; }
 
-        public HookModManager(params Assembly[] skiped)
+        public HookModManager(params Assembly[] skipped)
         {
-            Skiped = new(skiped);
-            Skiped.Add(typeof(Hook).Assembly);
-            Skiped.Add(typeof(HookModManager).Assembly);
-            Skiped.Add(typeof(object).Assembly);
+            Skipped =
+            [
+                ..skipped,
+                typeof(Hook).Assembly,
+                typeof(HookModManager).Assembly,
+                typeof(object).Assembly
+            ];
             ILHook.OnDetour += RegisterILHook;
             ILHook.OnUndo += UnregisterDetour;
             Hook.OnDetour += RegisterHook;
@@ -50,10 +48,10 @@ namespace HotReload.Patcher
 
         public void Dispose()
         {
-            if (!Disposed)
+            if (!_disposed)
             {
-                Disposed = true;
-                OwnedDetourLists.Clear();
+                _disposed = true;
+                _ownedDetourLists.Clear();
                 ILHook.OnDetour -= RegisterILHook;
                 ILHook.OnUndo -= UnregisterDetour;
                 Hook.OnDetour -= RegisterHook;
@@ -68,15 +66,15 @@ namespace HotReload.Patcher
             {
                 return;
             }
-            HotReloadPatcher.Logger.LogInfo("Try unload assmebly hooks: " + asm.FullName);
-            if (OwnedDetourLists.TryGetValue(asm, out var value))
+            HookRegistryPatcher.Logger.LogInfo("Try unload assembly hooks: " + asm.FullName);
+            if (_ownedDetourLists.TryGetValue(asm, out var value))
             {
                 IDetour[] array = value.ToArray();
                 for (int i = 0; i < array.Length; i++)
                 {
                     array[i].Dispose();
                 }
-                OwnedDetourLists.Remove(asm);
+                _ownedDetourLists.Remove(asm);
             }
         }
 
@@ -85,7 +83,7 @@ namespace HotReload.Patcher
             if(IsWarping && WarpAssembly != null)
             {
                 var re = WarpAssembly;
-                HotReloadPatcher.Logger.LogInfo(re.FullName);
+                HookRegistryPatcher.Logger.LogInfo(re.FullName);
                 return re;
             }
             if (stack == null)
@@ -103,7 +101,7 @@ namespace HotReload.Patcher
                 }
                 string fullName = method.DeclaringType.FullName;
                 assembly = method?.DeclaringType.Assembly;
-                if (Skiped.Contains(assembly))
+                if (Skipped.Contains(assembly))
                 {
                     continue;
                 }
@@ -123,19 +121,19 @@ namespace HotReload.Patcher
 
         internal void TrackDetour(Assembly owner, IDetour detour)
         {
-            if (!OwnedDetourLists.TryGetValue(owner, out var value))
+            if (!_ownedDetourLists.TryGetValue(owner, out var value))
             {
-                value = (OwnedDetourLists[owner] = new List<IDetour>());
+                value = (_ownedDetourLists[owner] = new List<IDetour>());
             }
             value.Add(detour);
-            DetourOwners[detour] = owner;
+            _detourOwners[detour] = owner;
         }
 
         internal bool RegisterILHook(ILHook _detour, MethodBase from, ILContext.Manipulator manipulator)
         {
             Assembly hookOwner = GetHookOwner();
-            HotReloadPatcher.Logger.LogDebug("Registered ILHook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Manipulator.Method.Name
-                + "]  Assembly:" + hookOwner?.FullName);
+            HookRegistryPatcher.Logger.LogDebug("Registered ILHook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Manipulator.Method.Name
+                                                + "]  Assembly:" + hookOwner?.FullName);
             if ((object)hookOwner == null)
             {
                 return true;
@@ -148,8 +146,8 @@ namespace HotReload.Patcher
         internal bool RegisterHook(Hook _detour, MethodBase from, MethodBase to, object target)
         {
             Assembly hookOwner = GetHookOwner();
-            HotReloadPatcher.Logger.LogDebug("Registered Hook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Target.Name 
-                 + "]  Assembly:" + hookOwner?.FullName);
+            HookRegistryPatcher.Logger.LogDebug("Registered Hook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Target.Name 
+                                                + "]  Assembly:" + hookOwner?.FullName);
             if ((object)hookOwner == null)
             {
                 return true;
@@ -162,11 +160,11 @@ namespace HotReload.Patcher
         internal bool UnregisterDetour(IDetour _detour)
         {
              Assembly lastAssembly = null;
-            if (DetourOwners.TryGetValue(_detour, out var value))
+            if (_detourOwners.TryGetValue(_detour, out var value))
             {
-                DetourOwners.Remove(_detour);
-                OwnedDetourLists[value].Remove(_detour);
-                if(!Skiped.Contains(value))
+                _detourOwners.Remove(_detour);
+                _ownedDetourLists[value].Remove(_detour);
+                if(!Skipped.Contains(value))
                 {
                     lastAssembly = value;
                 }
@@ -174,13 +172,13 @@ namespace HotReload.Patcher
             }
             if (_detour is Hook hook)
             {
-                HotReloadPatcher.Logger.LogDebug("Unregistered Hook: [" + hook.Method.DeclaringType.FullName + "] -> [" + hook.Target.Name
-                         + "]  Assembly:" + lastAssembly?.FullName);
+                HookRegistryPatcher.Logger.LogDebug("Unregistered Hook: [" + hook.Method.DeclaringType.FullName + "] -> [" + hook.Target.Name
+                                                    + "]  Assembly:" + lastAssembly?.FullName);
             }
             if (_detour is ILHook il)
             {
-                HotReloadPatcher.Logger.LogDebug("Unregistered ILHook: [" + il.Method.DeclaringType.FullName + "] -> [" + il.Manipulator.Method.Name
-                         + "]  Assembly:" + lastAssembly?.FullName);
+                HookRegistryPatcher.Logger.LogDebug("Unregistered ILHook: [" + il.Method.DeclaringType.FullName + "] -> [" + il.Manipulator.Method.Name
+                                                    + "]  Assembly:" + lastAssembly?.FullName);
             }
             return true;
         }

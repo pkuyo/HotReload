@@ -1,14 +1,9 @@
-﻿using Mono.Cecil;
-using Mono.Cecil.Cil;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 
-namespace HotReload.Plugin.Util
+namespace ModFirstAid.Plugin.utils
 {
     public static class PluginIdentityPatcher
     {
@@ -35,7 +30,7 @@ namespace HotReload.Plugin.Util
         }
 
    
-        public static Version MakeTimestampVersion(Version basis = null)
+        public static Version MakeTimestampVersion(Version? basis = null)
         {
             var now = DateTime.UtcNow;
             int build = (int)(now - new DateTime(2000, 1, 1)).TotalDays;

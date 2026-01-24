@@ -3,15 +3,13 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.reloader;
 using UnityEngine;
 
-namespace HotReload.Plugin.resources
+namespace ModFirstAid.Plugin.resources
 {
-    internal class AtlasGuardian : ResourceGuardian
+    internal class AtlasRegistry : ResourceRegistry
     {
 
         internal readonly ConcurrentDictionary<string, string> OwnerMap = new();
@@ -26,7 +24,7 @@ namespace HotReload.Plugin.resources
 
 
 
-        public AtlasGuardian()
+        public AtlasRegistry()
         {
        
             originMethods = 
@@ -44,7 +42,7 @@ namespace HotReload.Plugin.resources
             On.FAtlasManager.ActuallyLoadAtlasOrImageFromAddress += FAtlasManager_ActuallyLoadAtlasOrImageFromAddress;
             On.FAtlasManager.ActuallyUnloadAtlasOrImage += FAtlasManager_ActuallyUnloadAtlasOrImage;
 
-            Plugin.LogInfo("[AtlasGuardian] Atlas Guardian initialized.");
+            ModReloader.LogInfo("[AtlasRegistry] Atlas Registry initialized.");
 
             MethodInfo MethodInfo(Delegate a)
             {
@@ -59,9 +57,9 @@ namespace HotReload.Plugin.resources
             {
                 if (existingOwner != ownerId && RemoveProgress == 0)
                 {
-                    Plugin.LogWarning($"[AtlasGuardian] Atlas unload mismatch: atlas '{name}' is owned by '{existingOwner}', but '{ownerId}' is trying to unload it.");
+                    ModReloader.LogWarning($"[AtlasRegistry] Atlas unload mismatch: atlas '{name}' is owned by '{existingOwner}', but '{ownerId}' is trying to unload it.");
                 }
-                Plugin.LogDebug($"[AtlasGuardian] Unloading atlas '{name}' owned by '{existingOwner}'.");
+                ModReloader.LogDebug($"[AtlasRegistry] Unloading atlas '{name}' owned by '{existingOwner}'.");
                 OwnerMap.TryRemove(name, out _);
                 if (ReverseIndex.TryGetValue(ownerId, out var set))
                 {
@@ -100,7 +98,7 @@ namespace HotReload.Plugin.resources
             var ownerId = ResolveCurrentOwnerName(originMethods);
             if (!OwnerMap.ContainsKey(atlasName))
             {
-                Plugin.LogDebug($"[AtlasGuardian] Registering atlas '{atlasName}' owned by '{ownerId}'.");
+                ModReloader.LogDebug($"[AtlasRegistry] Registering atlas '{atlasName}' owned by '{ownerId}'.");
                 OwnerMap[atlasName] = ownerId;
                 var set = ReverseIndex.GetOrAdd(ownerId, _ => new());
                 set.Add(atlasName);

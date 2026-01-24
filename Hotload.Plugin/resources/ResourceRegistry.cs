@@ -1,18 +1,12 @@
-﻿using BepInEx;
-using BepInEx.Bootstrap;
-using HotReload.Plugin.Util;
-using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
+using ModFirstAid.Plugin.reloader;
+using ModFirstAid.Plugin.utils;
 
-namespace HotReload.Plugin.resources
+namespace ModFirstAid.Plugin.resources
 {
-    internal abstract class ResourceGuardian
+    internal abstract class ResourceRegistry
     {
  
 
@@ -26,7 +20,7 @@ namespace HotReload.Plugin.resources
             for (int i = 0; i < st.FrameCount; i++)
             {
                 var mi = st.GetFrame(i)?.GetMethod();
-                if (Plugin.Instance.IsHookMethod(mi) || (methods?.Contains(mi) ?? false)) continue;
+                if (ModReloader.Instance.IsHookMethod(mi) || (methods?.Contains(mi) ?? false)) continue;
                 var asm = mi?.Module?.Assembly;
                 if (asm == null) continue;
 

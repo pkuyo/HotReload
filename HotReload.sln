@@ -1,11 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.14.36616.10 d17.14
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.11222.15 d18.0
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotReload.Patcher", "HotReload\HotReload.Patcher.csproj", "{8AB93704-A2B7-4E26-AAD2-79844235A357}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ModFirstAid.Patcher", "HotReload\ModFirstAid.Patcher.csproj", "{8AB93704-A2B7-4E26-AAD2-79844235A357}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HotReload.Plugin", "Hotload.Plugin\HotReload.Plugin.csproj", "{806E3AE0-4AD9-4493-81BA-44A0A2CAFB24}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ModFirstAid.Plugin", "Hotload.Plugin\ModFirstAid.Plugin.csproj", "{806E3AE0-4AD9-4493-81BA-44A0A2CAFB24}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
