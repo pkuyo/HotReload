@@ -63,7 +63,6 @@ namespace ModFirstAid.Plugin.capture
                 isTarget: mr => IsMethod(mr, "GraphicsModule", "Update", false, typeof(void)),
                 rewrite: c =>
                 {
-                    c.Emit(OpCodes.Ldloc, uadLocal);
                     c.Remove();
                     c.Emit(OpCodes.Call, mSafeGmUpdate);
                 });
@@ -73,7 +72,6 @@ namespace ModFirstAid.Plugin.capture
                 isTarget: mr => IsMethod(mr, "PhysicalObject", "GraphicsModuleUpdated", false, typeof(void), typeof(bool), typeof(bool)),
                 rewrite: c =>
                 {
-                    c.Emit(OpCodes.Ldloc, uadLocal);
                     c.Remove();
                     c.Emit(OpCodes.Call, mSafeGraphicsUpdated);
                 });
@@ -91,48 +89,48 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, "UAD.Update");
+                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.Update)));
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SafeUadPausedUpdate(UpdatableAndDeletable uad, UpdatableAndDeletable ctx)
+        private static void SafeUadPausedUpdate(UpdatableAndDeletable self)
         {
             try
             {
-                uad.PausedUpdate();
+                self.PausedUpdate();
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, ctx, "UAD.PausedUpdate");
+                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.PausedUpdate)));
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SafeGraphicsModuleUpdate(GraphicsModule gm, UpdatableAndDeletable ctx)
+        private static void SafeGraphicsModuleUpdate(GraphicsModule self)
         {
             try
             {
-                gm.Update();
+                self.Update();
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, ctx, "GraphicsModule.Update");
+                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(GraphicsModule.Update)));
             }
         }
 
 
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SafeGraphicsModuleUpdated(PhysicalObject po, bool hadModule, bool evenUpdate, UpdatableAndDeletable ctx)
+        private static void SafeGraphicsModuleUpdated(PhysicalObject self, bool hadModule, bool evenUpdate)
         {
             try
             {
-                po.GraphicsModuleUpdated(hadModule, evenUpdate);
+                self.GraphicsModuleUpdated(hadModule, evenUpdate);
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, ctx, "PhysicalObject.GraphicsModuleUpdated");
+                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(PhysicalObject.GraphicsModuleUpdated)));
             }
         }
 

@@ -43,7 +43,7 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, "UAD.Update");
+                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(RoomCamera.SpriteLeaser.Update)));
             }
         }
     }

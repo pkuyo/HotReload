@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Linq;
+using System.Reflection;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
+using MethodBody = Mono.Cecil.Cil.MethodBody;
 
 namespace ModFirstAid.Plugin.capture
 {
@@ -11,9 +13,9 @@ namespace ModFirstAid.Plugin.capture
 
         public abstract void Init();
 
-        public static Action<Exception, object, string>? OnCatch;
+        public static Action<Exception, object, MethodBase>? OnCatch;
 
-        protected VariableDefinition FindLocal(string typeName, ILContext il)
+        protected VariableDefinition? FindLocal(string typeName, ILContext il)
         {
             var vars = il.Body.Variables
                 .Where(v => TypeNameEquals(v.VariableType, typeName))
