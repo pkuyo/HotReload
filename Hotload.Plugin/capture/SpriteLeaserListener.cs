@@ -1,8 +1,11 @@
-﻿using System;
+﻿using Mono.Cecil.Cil;
+using MonoMod.Cil;
+using MonoWeaver.Cecil;
+using MonoWeaver.Patterns;
+using MonoWeaver.Utils;
+using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Mono.Cecil.Cil;
-using MonoMod.Cil;
 using UnityEngine;
 
 namespace ModFirstAid.Plugin.capture
@@ -20,11 +23,9 @@ namespace ModFirstAid.Plugin.capture
             var mSafeUadUpdate = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeSpriteLeaserUpdate), BindingFlags.Static | BindingFlags.NonPublic)!);
 
-
             ReplaceCalls(
                 il,
-                isTarget: mr => IsMethod(mr, "SpriteLeaser", "Update", false,
-                    typeof(void), typeof(float), typeof(RoomCamera), typeof(Vector2)),
+                isTarget: mr => CecilHelper.MethodMatches(mr, typeof(RoomCamera.SpriteLeaser).GetMethod("Update")),
                 rewrite: c =>
                 {
                     c.Remove();

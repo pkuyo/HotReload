@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
+using MonoWeaver.Utils;
 
 namespace ModFirstAid.Plugin.capture
 {
@@ -19,14 +20,10 @@ namespace ModFirstAid.Plugin.capture
             var module = il.Method.Module;
             var mSafeUadPausedUpdate = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeUadPausedUpdate), BindingFlags.Static | BindingFlags.NonPublic)!);
-            var uadLocal = FindLocal("UpdatableAndDeletable", il);
-            if (uadLocal == null)
-                throw new Exception("[UpdatableHandler] Cannot locate UpdatableAndDeletable local.");
-
 
             ReplaceCalls(
                 il,
-                isTarget: mr => IsMethod(mr, "UpdatableAndDeletable", "PausedUpdate", false, typeof(void)),
+                isTarget: mr => CecilHelper.MethodMatches(mr, typeof(UpdatableAndDeletable).GetMethod("PausedUpdate")),
                 rewrite: c =>
                 {
                     c.Remove();
@@ -44,13 +41,11 @@ namespace ModFirstAid.Plugin.capture
             var mSafeGraphicsUpdated = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeGraphicsModuleUpdated), BindingFlags.Static | BindingFlags.NonPublic)!);
 
-            var uadLocal = FindLocal("UpdatableAndDeletable", il);
-            if (uadLocal == null)
-                throw new Exception("[UpdatableHandler] Cannot locate UpdatableAndDeletable local.");
+   
 
             ReplaceCalls(
                 il,
-                isTarget: mr => IsMethod(mr, "UpdatableAndDeletable", "Update", false, typeof(void), typeof(bool)),
+                isTarget: mr => CecilHelper.MethodMatches(mr, typeof(UpdatableAndDeletable).GetMethod("Update")),
                 rewrite: c =>
                 {
                     c.Remove();
@@ -60,7 +55,7 @@ namespace ModFirstAid.Plugin.capture
      
             ReplaceCalls(
                 il,
-                isTarget: mr => IsMethod(mr, "GraphicsModule", "Update", false, typeof(void)),
+                isTarget: mr => CecilHelper.MethodMatches(mr, typeof(GraphicsModule).GetMethod("Update")),
                 rewrite: c =>
                 {
                     c.Remove();
@@ -69,7 +64,7 @@ namespace ModFirstAid.Plugin.capture
 
             ReplaceCalls(
                 il,
-                isTarget: mr => IsMethod(mr, "PhysicalObject", "GraphicsModuleUpdated", false, typeof(void), typeof(bool), typeof(bool)),
+                isTarget: mr => CecilHelper.MethodMatches(mr, typeof(PhysicalObject).GetMethod("GraphicsModuleUpdated")),
                 rewrite: c =>
                 {
                     c.Remove();

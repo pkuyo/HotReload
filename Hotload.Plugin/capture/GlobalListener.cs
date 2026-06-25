@@ -6,6 +6,7 @@ using ModFirstAid.Plugin.utils;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
+using MonoWeaver.Utils;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -89,36 +90,47 @@ namespace ModFirstAid.Plugin.capture
         {
             return new ILHook(method, (il) =>
             {
-                AppendOperation(method, il);
-
                 var c = new ILCursor(il);
+                var ilP = il.IL;
                 var body = il.Body;
-                var exceptionLocal = new VariableDefinition(body.Method.Module.ImportReference(typeof(Exception)));
-                body.Variables.Add(exceptionLocal);
+                var retVariable = il.Method.ReturnType.IsVoid() ? null : new VariableDefinition(il.Method.ReturnType);
+                if (retVariable is not null)
+                    body.Variables.Add(retVariable);
 
-                var tryStart = c.Instrs[0];
+                var handler = new ExceptionHandler(ExceptionHandlerType.Catch)
+                {
+                    CatchType = il.Import(typeof(Exception)),
+                    TryStart = c.Instrs[0],
+                };
+   
+                var retDest = c.DefineLabel();
+
+              
+                foreach(var instr in body.Instructions)
+                {
+                    if(instr.OpCode == OpCodes.Ret)
+                    {
+                        if (retDest is not null)
+                            ilP.InsertBefore(instr, Instruction.Create(OpCodes.Stloc, retVariable));
+                        
+                        instr.OpCode = OpCodes.Leave;
+                        instr.Operand = retDest;
+                    }
+                }
                 c.Index = c.Instrs.Count;
-
-                c.Emit(OpCodes.Stloc, exceptionLocal);
-                Instruction handlerStart = c.Prev;
-                c.Emit(OpCodes.Ldloc, exceptionLocal);
+                handler.HandlerStart = c.Prev;
                 c.EmitDelegate(TrackExceptionHandler);
                 c.Emit(OpCodes.Rethrow);
                 c.Emit(OpCodes.Nop);
-                Instruction handlerEnd = c.Prev;
+                handler.HandlerEnd = c.Prev;
 
+                c.MarkLabel();
+                if (retDest is not null)
+                    c.Emit(OpCodes.Ldloc, retVariable);
+                c.EmitDelegate(() => RemoveMethodToExceptionTrack(method));
+                c.Emit(OpCodes.Ret);
             });
 
-
-            static void AppendOperation(MethodBase method, ILContext il)
-            {
-                var c = new ILCursor(il);
-                while (c.TryGotoNext(MoveType.Before, i => i.OpCode == OpCodes.Ret))
-                {
-                    c.EmitDelegate(() => RemoveMethodToExceptionTrack(method));
-                    c.Index++;
-                }
-            }
 
             static void TrackExceptionHandler(Exception exception)
             {

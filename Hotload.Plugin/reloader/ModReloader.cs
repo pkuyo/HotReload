@@ -4,6 +4,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
+using MonoWeaver.Cecil;
+using MonoWeaver.Patterns;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,9 +27,14 @@ namespace ModFirstAid.Plugin.reloader
  
 
         private readonly SynchronizationContext _ctx;
+
+        private readonly static Lazy<ModReloader> _instance = new Lazy<ModReloader>(() => new ModReloader());
+
+        public static ModReloader Instance => _instance.Value;
+
         private IAssemblyResolver? Resolver { get; set; }
 
-        internal ModReloader()
+        private ModReloader()
         {
             _ctx = SynchronizationContext.Current;
             _managerObject = Plugin.Instance.gameObject;
@@ -82,10 +89,8 @@ namespace ModFirstAid.Plugin.reloader
 
         private void ProtectHooksFromWarp(ILContext il)
         {
-            ILCursor c = new(il);
-            c.GotoNext(MoveType.After, i => i.MatchCallvirt<Type>("get_Assembly"));
-            c.Emit(OpCodes.Dup);
-            c.EmitDelegate<Action<Assembly>>((ass) => HookRegistryPatcher.Manager.WarpAssembly = ass);
+            il.Method.Match(Cil.Value(() => P.Any<Type>("type").Assembly)).Single()
+                .Observe(static ass => HookRegistryPatcher.Manager.WarpAssembly = ass);
         }
         private void ProtectHooksFromWarp(Action warp)
         {

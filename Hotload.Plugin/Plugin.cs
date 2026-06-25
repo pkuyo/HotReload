@@ -26,7 +26,7 @@ namespace ModFirstAid.Plugin
             Instance = this;
             NeedDebugLog = File.Exists(Path.Combine(Application.streamingAssetsPath, "pkuyo.dev"));
             HookRegistryPatcher.Logger = Logger;
-            ModReloader = new ModReloader();
+            ModReloader = ModReloader.Instance;
 
         }
 
