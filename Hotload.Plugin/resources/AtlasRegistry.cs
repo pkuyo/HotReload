@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace ModFirstAid.Plugin.resources
 {
-    internal class AtlasRegistry : ResourceRegistry
+    internal class AtlasRegistry : ResourceRegistry<AtlasRegistry>
     {
 
         internal readonly ConcurrentDictionary<string, string> OwnerMap = new();
@@ -42,7 +42,7 @@ namespace ModFirstAid.Plugin.resources
             On.FAtlasManager.ActuallyLoadAtlasOrImageFromAddress += FAtlasManager_ActuallyLoadAtlasOrImageFromAddress;
             On.FAtlasManager.ActuallyUnloadAtlasOrImage += FAtlasManager_ActuallyUnloadAtlasOrImage;
 
-            ModReloader.LogInfo("[AtlasRegistry] Atlas Registry initialized.");
+            ModUnloader.LogInfo("[AtlasRegistry] Atlas Registry initialized.");
 
             MethodInfo MethodInfo(Delegate a)
             {
@@ -52,21 +52,21 @@ namespace ModFirstAid.Plugin.resources
 
         private void FAtlasManager_ActuallyUnloadAtlasOrImage(On.FAtlasManager.orig_ActuallyUnloadAtlasOrImage orig, FAtlasManager self, string name)
         {
-            var ownerId = ResolveCurrentOwnerName(originMethods);
+            var ownerAssemblyId = ResolveCurrentOwnerAssemblyName(originMethods);
             if(name != "Atlases/fontAtlas" && name != "Atlases/displayFontAtlas" && OwnerMap.TryGetValue(name, out var existingOwner))
             {
-                if (existingOwner != ownerId && RemoveProgress == 0)
+                if (existingOwner != ownerAssemblyId && RemoveProgress == 0)
                 {
-                    ModReloader.LogWarning($"[AtlasRegistry] Atlas unload mismatch: atlas '{name}' is owned by '{existingOwner}', but '{ownerId}' is trying to unload it.");
+                    ModUnloader.LogWarning($"[AtlasRegistry] Atlas unload mismatch: atlas '{name}' is owned by '{existingOwner}', but '{ownerAssemblyId}' is trying to unload it.");
                 }
-                ModReloader.LogDebug($"[AtlasRegistry] Unloading atlas '{name}' owned by '{existingOwner}'.");
+                ModUnloader.LogDebug($"[AtlasRegistry] Unloading atlas '{name}' owned by '{existingOwner}'.");
                 OwnerMap.TryRemove(name, out _);
-                if (ReverseIndex.TryGetValue(ownerId, out var set))
+                if (ReverseIndex.TryGetValue(ownerAssemblyId, out var set))
                 {
                     set.Remove(name);
                     if (set.Count == 0)
                     {
-                        ReverseIndex.TryRemove(ownerId, out _);
+                        ReverseIndex.TryRemove(ownerAssemblyId, out _);
                     }
                 }
             }
@@ -95,28 +95,28 @@ namespace ModFirstAid.Plugin.resources
         {
             if (atlasName == "Atlases/fontAtlas" || atlasName == "Atlases/displayFontAtlas")
                 return;
-            var ownerId = ResolveCurrentOwnerName(originMethods);
+            var ownerAssemblyId = ResolveCurrentOwnerAssemblyName(originMethods);
             if (!OwnerMap.ContainsKey(atlasName))
             {
-                ModReloader.LogDebug($"[AtlasRegistry] Registering atlas '{atlasName}' owned by '{ownerId}'.");
-                OwnerMap[atlasName] = ownerId;
-                var set = ReverseIndex.GetOrAdd(ownerId, _ => new());
+                ModUnloader.LogDebug($"[AtlasRegistry] Registering atlas '{atlasName}' owned by '{ownerAssemblyId}'.");
+                OwnerMap[atlasName] = ownerAssemblyId;
+                var set = ReverseIndex.GetOrAdd(ownerAssemblyId, _ => new());
                 set.Add(atlasName);
             }
         }
 
-        public override void CleanupByOwner(string ownerId)
+        public override void CleanupByOwner(string ownerAssemblyId)
         {
             RemoveProgress++;
             try
             {
-                if (ReverseIndex.TryGetValue(ownerId, out var set))
+                if (ReverseIndex.TryGetValue(ownerAssemblyId, out var set))
                 {
                     foreach (var atlasName in set.ToArray())
                     {
                         Futile.atlasManager.UnloadAtlas(atlasName);
                     }
-                    ReverseIndex.TryRemove(ownerId, out _);
+                    ReverseIndex.TryRemove(ownerAssemblyId, out _);
                 }
             }
             finally

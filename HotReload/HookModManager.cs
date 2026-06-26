@@ -1,9 +1,10 @@
-﻿using System;
+﻿using MonoMod.Cil;
+using MonoMod.RuntimeDetour;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
-using MonoMod.Cil;
-using MonoMod.RuntimeDetour;
+using static MonoMod.Cil.ILContext;
 
 namespace ModFirstAid.Patcher
 {
@@ -16,9 +17,7 @@ namespace ModFirstAid.Patcher
 
         private bool _disposed;
 
-        public HashSet<Assembly> Ignored { get; } = new();
-
-        public HashSet<Assembly> Skipped { get; }
+        public HashSet<Assembly> SkippDetourTracker { get; }
 
         private const string SkipAssemblyNamePart = "MonoMod";
 
@@ -28,11 +27,17 @@ namespace ModFirstAid.Patcher
 
         public event Action<Assembly, MethodBase, MethodBase, object> OnHook;
 
+        private static HashSet<Assembly> _disabledAssemblies = new();
+
         public Assembly WarpAssembly { get; set; }
 
-        public HookModManager(params Assembly[] skipped)
+        private static Lazy<HookModManager> _instance = new Lazy<HookModManager>(() => new HookModManager());
+
+        public static HookModManager Manager => _instance.Value;
+
+        private HookModManager(params Assembly[] skipped)
         {
-            Skipped =
+            SkippDetourTracker =
             [
                 ..skipped,
                 typeof(Hook).Assembly,
@@ -43,7 +48,6 @@ namespace ModFirstAid.Patcher
             ILHook.OnUndo += UnregisterDetour;
             Hook.OnDetour += RegisterHook;
             Hook.OnUndo += UnregisterDetour;
-            Detour.OnUndo += UnregisterDetour;
         }
 
         public void Dispose()
@@ -56,17 +60,13 @@ namespace ModFirstAid.Patcher
                 ILHook.OnUndo -= UnregisterDetour;
                 Hook.OnDetour -= RegisterHook;
                 Hook.OnUndo -= UnregisterDetour;
-                Detour.OnUndo -= UnregisterDetour;
             }
         }
 
         public void Unload(Assembly asm)
         {
-            if ((object)asm == null || Ignored.Contains(asm))
-            {
-                return;
-            }
             HookRegistryPatcher.Logger.LogInfo("Try unload assembly hooks: " + asm.FullName);
+            _disabledAssemblies.Add(asm);
             if (_ownedDetourLists.TryGetValue(asm, out var value))
             {
                 IDetour[] array = value.ToArray();
@@ -101,7 +101,7 @@ namespace ModFirstAid.Patcher
                 }
                 string fullName = method.DeclaringType.FullName;
                 assembly = method?.DeclaringType.Assembly;
-                if (Skipped.Contains(assembly))
+                if (SkippDetourTracker.Contains(assembly))
                 {
                     continue;
                 }
@@ -111,10 +111,6 @@ namespace ModFirstAid.Patcher
                 }
                 break;
                 
-            }
-            if (Ignored.Contains(assembly))
-            {
-                return null;
             }
             return assembly;
         }
@@ -131,6 +127,12 @@ namespace ModFirstAid.Patcher
 
         internal bool RegisterILHook(ILHook _detour, MethodBase from, ILContext.Manipulator manipulator)
         {
+            if (manipulator.Method.DeclaringType is not null && _disabledAssemblies.Contains(manipulator.Method.DeclaringType.Assembly))
+            {
+                HookRegistryPatcher.Logger.LogDebug($"Disabled Hook for '{manipulator.Method.DeclaringType.Assembly.FullName}'.");
+                return false;
+            }
+                
             Assembly hookOwner = GetHookOwner();
             HookRegistryPatcher.Logger.LogDebug("Registered ILHook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Manipulator.Method.Name
                                                 + "]  Assembly:" + hookOwner?.FullName);
@@ -145,6 +147,11 @@ namespace ModFirstAid.Patcher
 
         internal bool RegisterHook(Hook _detour, MethodBase from, MethodBase to, object target)
         {
+            if (to.DeclaringType is not null && _disabledAssemblies.Contains(to.DeclaringType.Assembly))
+            {
+                HookRegistryPatcher.Logger.LogDebug($"Disabled Hook for '{to.DeclaringType.Assembly.FullName}'.");
+                return false;
+            }
             Assembly hookOwner = GetHookOwner();
             HookRegistryPatcher.Logger.LogDebug("Registered Hook: [" + _detour.Method.DeclaringType.FullName + "] -> [" + _detour.Target.Name 
                                                 + "]  Assembly:" + hookOwner?.FullName);
@@ -164,7 +171,7 @@ namespace ModFirstAid.Patcher
             {
                 _detourOwners.Remove(_detour);
                 _ownedDetourLists[value].Remove(_detour);
-                if(!Skipped.Contains(value))
+                if(!SkippDetourTracker.Contains(value))
                 {
                     lastAssembly = value;
                 }

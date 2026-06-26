@@ -10,9 +10,13 @@ using UnityEngine;
 
 namespace ModFirstAid.Plugin.capture
 {
-    internal class SpriteLeaserListener : ExceptionListener
+    internal class SpriteLeaserListener
     {
-        public override void Init()
+        private static Lazy<SpriteLeaserListener> _instance = new Lazy<SpriteLeaserListener>(() => new SpriteLeaserListener());
+
+        public static SpriteLeaserListener Instance => _instance.Value;
+
+        private SpriteLeaserListener()
         {
             IL.RoomCamera.DrawUpdate += RoomCamera_DrawUpdate;
         }
@@ -23,7 +27,7 @@ namespace ModFirstAid.Plugin.capture
             var mSafeUadUpdate = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeSpriteLeaserUpdate), BindingFlags.Static | BindingFlags.NonPublic)!);
 
-            ReplaceCalls(
+            GlobalTracker.ReplaceCalls(
                 il,
                 isTarget: mr => CecilHelper.MethodMatches(mr, typeof(RoomCamera.SpriteLeaser).GetMethod("Update")),
                 rewrite: c =>
@@ -44,7 +48,8 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(RoomCamera.SpriteLeaser.Update)));
+                GlobalTracker.OnInstanceExceptionOccured
+                    (ex, self, self.GetType().GetMethod(nameof(RoomCamera.SpriteLeaser.Update)));
             }
         }
     }

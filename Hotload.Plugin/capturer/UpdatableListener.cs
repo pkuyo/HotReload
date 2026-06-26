@@ -7,9 +7,12 @@ using MonoWeaver.Utils;
 
 namespace ModFirstAid.Plugin.capture
 {
-    internal class UpdatableListener : ExceptionListener
+    internal class UpdatableListener
     {
-        public override void Init()
+        private static Lazy<UpdatableListener> _instance = new Lazy<UpdatableListener>(() => new UpdatableListener());
+        public static UpdatableListener Instance => _instance.Value;
+
+        private UpdatableListener()
         {
             IL.Room.Update += Room_Update;
             IL.Room.PausedUpdate += Room_PausedUpdate;
@@ -21,7 +24,7 @@ namespace ModFirstAid.Plugin.capture
             var mSafeUadPausedUpdate = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeUadPausedUpdate), BindingFlags.Static | BindingFlags.NonPublic)!);
 
-            ReplaceCalls(
+            GlobalTracker.ReplaceCalls(
                 il,
                 isTarget: mr => CecilHelper.MethodMatches(mr, typeof(UpdatableAndDeletable).GetMethod("PausedUpdate")),
                 rewrite: c =>
@@ -41,9 +44,9 @@ namespace ModFirstAid.Plugin.capture
             var mSafeGraphicsUpdated = module.ImportReference(
                 typeof(UpdatableListener).GetMethod(nameof(SafeGraphicsModuleUpdated), BindingFlags.Static | BindingFlags.NonPublic)!);
 
-   
 
-            ReplaceCalls(
+
+            GlobalTracker.ReplaceCalls(
                 il,
                 isTarget: mr => CecilHelper.MethodMatches(mr, typeof(UpdatableAndDeletable).GetMethod("Update")),
                 rewrite: c =>
@@ -52,8 +55,8 @@ namespace ModFirstAid.Plugin.capture
                     c.Emit(OpCodes.Call, mSafeUadUpdate);
                 });
 
-     
-            ReplaceCalls(
+
+            GlobalTracker.ReplaceCalls(
                 il,
                 isTarget: mr => CecilHelper.MethodMatches(mr, typeof(GraphicsModule).GetMethod("Update")),
                 rewrite: c =>
@@ -62,7 +65,7 @@ namespace ModFirstAid.Plugin.capture
                     c.Emit(OpCodes.Call, mSafeGmUpdate);
                 });
 
-            ReplaceCalls(
+            GlobalTracker.ReplaceCalls(
                 il,
                 isTarget: mr => CecilHelper.MethodMatches(mr, typeof(PhysicalObject).GetMethod("GraphicsModuleUpdated")),
                 rewrite: c =>
@@ -84,7 +87,8 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.Update)));
+                GlobalTracker.OnInstanceExceptionOccured
+                    (ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.Update)));
             }
         }
 
@@ -97,7 +101,8 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.PausedUpdate)));
+                GlobalTracker.OnInstanceExceptionOccured
+                    (ex, self, self.GetType().GetMethod(nameof(UpdatableAndDeletable.PausedUpdate)));
             }
         }
 
@@ -110,7 +115,8 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(GraphicsModule.Update)));
+                GlobalTracker.OnInstanceExceptionOccured
+                    (ex, self, self.GetType().GetMethod(nameof(GraphicsModule.Update)));
             }
         }
 
@@ -125,7 +131,8 @@ namespace ModFirstAid.Plugin.capture
             }
             catch (Exception ex)
             {
-                OnCatch?.Invoke(ex, self, self.GetType().GetMethod(nameof(PhysicalObject.GraphicsModuleUpdated)));
+                GlobalTracker.OnInstanceExceptionOccured
+                    (ex, self, self.GetType().GetMethod(nameof(PhysicalObject.GraphicsModuleUpdated)));
             }
         }
 

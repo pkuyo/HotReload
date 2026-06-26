@@ -6,25 +6,24 @@ using ModFirstAid.Plugin.resources;
 
 namespace ModFirstAid.Plugin.reloader
 {
-    public partial class ModReloader
+    public partial class ModUnloader
     {
 
-        private readonly List<ResourceRegistry> _registries = new();
+        private readonly List<IResourceRegistry> _registries = new();
 
 
         private readonly ConcurrentDictionary<Assembly, HashSet<MethodBase>> _hookMethods = new();
 
-        internal ExtEnumRegistry ExtEnumRegistry { get; private set; } = null!;
 
         private void ResourceRegistry()
         {
-            _registries.Add(new AtlasRegistry());
-            _registries.Add(new ShaderRegistry());
-            _registries.Add(ExtEnumRegistry = new ExtEnumRegistry());
+            _registries.Add(AtlasRegistry.Instance);
+            _registries.Add(ShaderRegistry.Instance);
         }
 
-        public bool IsHookMethod(MethodBase method)
+        public bool IsHookMethod(MethodBase? method)
         {
+            if (method is null) return false;
             return _hookMethods.Values.Any(set => set.Contains(method));
         }
 
@@ -36,7 +35,7 @@ namespace ModFirstAid.Plugin.reloader
 
         private void CleanUpAllResources(string id)
         {
-            LogInfo($"[HotReload] Cleaning up resources for owner '{id}'...");
+            LogInfo($"Cleaning up resources for owner '{id}'...");
             foreach (var guardian in _registries)
             {
                 guardian.CleanupByOwner(id);

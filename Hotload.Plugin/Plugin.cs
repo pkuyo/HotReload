@@ -1,9 +1,12 @@
 ﻿using BepInEx;
 using ModFirstAid.Patcher;
+using ModFirstAid.Plugin.capture;
+using ModFirstAid.Plugin.reloader;
+using ModFirstAid.Plugin.utils;
+using ModFirstAid.Plugin.verifier;
+using MonoMod;
 using System.IO;
 using System.Security.Permissions;
-using ModFirstAid.Plugin.reloader;
-using MonoMod;
 using UnityEngine;
 
 #pragma warning disable CS0618
@@ -19,15 +22,17 @@ namespace ModFirstAid.Plugin
 
         public static bool NeedDebugLog { get; private set; }
 
-        public static ModReloader ModReloader { get; private set; } = null!;
-
         public void Awake()
         {
             Instance = this;
             NeedDebugLog = File.Exists(Path.Combine(Application.streamingAssetsPath, "pkuyo.dev"));
             HookRegistryPatcher.Logger = Logger;
-            ModReloader = ModReloader.Instance;
 
+            _ = ModNameMapper.Instance;
+            _ = ModUnloader.Instance;
+            _ = ManipulatorVerifier.Instance;
+
+            GlobalTracker.Init();
         }
 
         public const string ModId = "pkuyo.firstaid";
@@ -54,9 +59,11 @@ namespace ModFirstAid.Plugin
 
         public static void LogDebug(string message, string? header = null)
         {
-            message = header is null ? message : $"[{header}\t{message}";
             if (NeedDebugLog)
+            {
+                message = header is null ? message : $"[{header}\t{message}";
                 Instance.Logger.LogDebug(message);
+            }
         }
 
         public static void LogFatal(string message, string? header = null)

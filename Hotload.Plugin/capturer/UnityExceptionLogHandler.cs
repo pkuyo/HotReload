@@ -13,7 +13,7 @@ namespace ModFirstAid.Plugin.capture
 
         public void LogException(Exception exception, UnityEngine.Object context)
         {
-            GlobalListener.OnExceptionOccured(exception);
+            GlobalTracker.OnMethodExceptionOccured(exception);
             _inner.LogException(exception, context);
         }
 

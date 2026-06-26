@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace ModFirstAid.Plugin.resources
 {
-    internal class ShaderRegistry : ResourceRegistry
+    internal class ShaderRegistry : ResourceRegistry<ShaderRegistry>
     {
 
         internal readonly ConcurrentDictionary<string, string> OwnerMap = new();
@@ -40,7 +40,7 @@ namespace ModFirstAid.Plugin.resources
 
             _ = new Hook(prop!.GetSetMethod(), OnSetItem);
 
-            ModReloader.LogInfo("[ShaderRegistry] Shader Registry initialized.");
+            ModUnloader.LogInfo("[ShaderRegistry] Shader Registry initialized.");
         }
 
         private void OnAdd(Action<Dictionary<string, FShader>, string, FShader> orig,
@@ -48,17 +48,17 @@ namespace ModFirstAid.Plugin.resources
         {
             if (self == null || Custom.rainWorld.Shaders == null || !ReferenceEquals(self, Custom.rainWorld.Shaders))
             {
-                orig(self, key, value);
+                orig(self!, key, value);
                 return;
             }
-            var ownerId = ResolveCurrentOwnerName();
+            var ownerId = ResolveCurrentOwnerAssemblyName();
 
             if (!OwnerMap.TryGetValue(key, out var existingOwner))
             {
                 OwnerMap[key] = ownerId;
                 ReverseIndex.GetOrAdd(ownerId, _ => new HashSet<string>()).Add(key);
                 orig(self, key, value);
-                ModReloader.LogDebug($"[ShaderRegistry] Registering shader '{key}' owned by '{ownerId}'.");
+                ModUnloader.LogDebug($"[ShaderRegistry] Registering shader '{key}' owned by '{ownerId}'.");
                 return;
             }
 
@@ -75,45 +75,45 @@ namespace ModFirstAid.Plugin.resources
         {
             if (self == null || Custom.rainWorld.Shaders == null || !ReferenceEquals(self, Custom.rainWorld.Shaders))
             {
-                orig(self, key, value);
+                orig(self!, key, value);
                 return;
             }
-            var ownerId = ResolveCurrentOwnerName();
+            var ownerId = ResolveCurrentOwnerAssemblyName();
 
             if (!OwnerMap.TryGetValue(key, out var existingOwner))
             {
                 OwnerMap[key] = ownerId;
                 ReverseIndex.GetOrAdd(ownerId, _ => new HashSet<string>()).Add(key);
-                ModReloader.LogDebug($"[ShaderRegistry] Registering atlas '{key}' owned by '{ownerId}'.");
+                ModUnloader.LogDebug($"[ShaderRegistry] Registering atlas '{key}' owned by '{ownerId}'.");
             }
 
             if (existingOwner != ownerId)
             {
-                ModReloader.LogWarning($"[ShaderRegistry] '{ownerId}' is overwriting key '{key}' owned by '{existingOwner}'.");
+                ModUnloader.LogWarning($"[ShaderRegistry] '{ownerId}' is overwriting key '{key}' owned by '{existingOwner}'.");
             }
             orig(self, key, value);
         }
 
 
 
-        public override void CleanupByOwner(string ownerId)
+        public override void CleanupByOwner(string ownerAssemblyId)
         {
-            if (string.IsNullOrEmpty(ownerId) || Custom.rainWorld.Shaders == null) return;
+            if (string.IsNullOrEmpty(ownerAssemblyId) || Custom.rainWorld.Shaders == null) return;
 
-            if (ReverseIndex.TryGetValue(ownerId, out var keys))
+            if (ReverseIndex.TryGetValue(ownerAssemblyId, out var keys))
             {
                 foreach (var k in keys.ToArray())
                 {
-                    if (OwnerMap.TryGetValue(k, out var who) && who == ownerId)
+                    if (OwnerMap.TryGetValue(k, out var who) && who == ownerAssemblyId)
                     {
-                        ModReloader.LogDebug($"[ShaderRegistry] Unloading shader '{Custom.rainWorld.Shaders[k].name}' owned by '{ownerId}'.");
+                        ModUnloader.LogDebug($"[ShaderRegistry] Unloading shader '{Custom.rainWorld.Shaders[k].name}' owned by '{ownerAssemblyId}'.");
                         GameObject.Destroy(Custom.rainWorld.Shaders[k].shader);
                         Custom.rainWorld.Shaders.Remove(k);
                         OwnerMap.TryRemove(k, out _);
                         keys.Remove(k);
                     }
                 }
-                if (keys.Count == 0) ReverseIndex.TryRemove(ownerId, out _);
+                if (keys.Count == 0) ReverseIndex.TryRemove(ownerAssemblyId, out _);
             }
         }
     }
